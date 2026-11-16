@@ -640,3 +640,75 @@ details.dm-sum dd { margin: 0; white-space: pre-wrap; }
 .dm-sumtools .hint { margin: 0; }
 @media (max-width: 640px) { details.dm-sum dl { grid-template-columns: 1fr; } details.dm-sum dd { margin-bottom: 6px; } }
 .toast { pointer-events: none; }   /* 알림이 아래 버튼을 가려 누르기가 안 되는 일이 없게 */
+/* ================= 디자인 정돈 (2026-11, 참고: GOV.UK 접근성 지침·디자인 시스템 원칙) =================
+   - 색: 대표색 1 + 회색 + 상태색(완료 초록·경고 주황). 단계색은 띠·번호·포커스에만 쓴다
+   - 간격: 8px 단위(8·16·24), 모서리: 8·12·16 세 가지
+   - 입력 칸: 진한 테두리, 커서가 들어가면 노란 굵은 테두리(GOV.UK 방식)
+   - 글자: 본문 16px, 안내·예시 글은 한 줄 약 40자 폭으로 제한, 회색 글씨 한 단계 진하게 */
+:root {
+  --radius: 16px; --radius-md: 12px; --radius-sm: 8px;
+  --muted: #5c544c; --line: #ebe4da; --line-strong: #d6cbbb;
+  --ink-input: #6f655a;            /* 입력 칸 테두리 */
+  --focus: #ffd60a;                /* 포커스 노랑 */
+  --measure: 40em;
+  --shadow: 0 1px 2px rgba(40,30,10,.05), 0 2px 8px rgba(40,30,10,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --muted: #a9b1bf; --line: #2c313b; --line-strong: #444b58; --ink-input: #8b93a3; --focus: #ffd60a; }
+}
+body { background-image: none; }
+
+/* 상자 바탕은 흰색·회색으로 통일하고, 구분은 왼쪽 얇은 띠로 */
+.note { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--c, var(--acc)); }
+.note li::marker { color: var(--muted); }
+.ex { background: var(--soft); border: 0; }
+.kband { background: var(--soft) !important; border: 0 !important; }
+.kband b { color: var(--text); }
+.lv.base { background: var(--card); border: 1px solid var(--line-strong); border-left: 4px solid var(--ok); }
+.lv.more { background: var(--soft); border: 0; }
+.lv.more li::before { color: var(--muted); }
+.tfb.wait { border: 1px dashed var(--line-strong); }
+details.moreinfo { border: 1px solid var(--line); background: var(--subtle); }
+details.fold { background: var(--subtle); border: 1px dashed var(--line-strong); }
+details.fold > summary { color: var(--text); }
+details.fold > summary::before { color: var(--muted); }
+details.fold > summary .fs { background: var(--soft); color: var(--muted); }
+.fwrap.challenge { background: var(--subtle); border: 1px dashed var(--line-strong); }
+.fwrap.linked { background: var(--card); border-left-color: var(--line-strong); border-right-color: var(--line-strong); }
+.fwrap.linked:has(+ .fwrap:not(.linked)) { border-bottom-color: var(--line-strong); }
+.bloom, .college { border: 1px solid var(--line-strong); box-shadow: none; }
+.card { border: 1px solid var(--line-strong); }
+.card > h3 { background: var(--soft); }
+
+/* 질문 카드: 간격 8의 배수, 제목 조금 크게 */
+.stage > .fwrap:not(.linked), details.fold > .fwrap { margin: 16px 0; padding: 16px 16px 16px; border: 1px solid var(--line-strong); }
+.stage > .fwrap.isreq:not(.linked) { border-left-width: 4px; }
+.fwrap .fl { font-size: 1.1rem; font-weight: 800; margin-bottom: 4px; letter-spacing: -0.01em; }
+.fwrap .hint, .fwrap .exrow p, .note li, .note p, .ex p, .lv .lvhint, .stage-end p { max-width: var(--measure); }
+.hint { font-size: .92rem; }
+.fwrap .exbox summary { font-size: .82rem; }
+.fwrap .exrow { border-radius: var(--radius-sm); padding: 8px 12px; }
+.fwrap .exrow p { font-size: .88rem; }
+
+/* 내 답 영역: 흰 바탕, 진한 테두리. 필수는 단계색 띠 */
+.ans { background: var(--subtle); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 12px 12px; }
+.fwrap.isreq .ans { background: var(--card); border: 1px solid var(--line-strong); border-top: 3px solid var(--c, var(--acc)); }
+.fwrap:not(.isreq) .ans { background: var(--subtle); border: 1px solid var(--line); }
+.anslabel { color: var(--text); }
+.fwrap.isreq .anslabel { color: var(--ci, var(--acc)); }
+
+/* 입력 칸: GOV.UK처럼 진한 테두리 + 노란 포커스 */
+input[type=text], input[type=password], textarea, select { border: 2px solid var(--ink-input); border-radius: var(--radius-sm); }
+input:focus, textarea:focus, select:focus { border-color: var(--text); box-shadow: 0 0 0 4px var(--focus); outline: none; }
+.fwrap.done textarea, .fwrap.done input[type=text] { border-color: color-mix(in srgb, var(--ok) 70%, var(--ink-input)); }
+.seg button { border: 2px solid var(--line-strong); }
+.seg button:focus-visible, .pick button:focus-visible, .btn:focus-visible, summary:focus-visible, .linkbtn:focus-visible { outline: 3px solid var(--text); box-shadow: 0 0 0 6px var(--focus); outline-offset: 0; }
+.pick button { background: var(--card); border: 1px solid var(--line-strong); color: var(--text); font-weight: 600; }
+.pick button:hover { border-color: var(--c, var(--acc)); }
+
+/* 오류 요약: 저장이 안 될 때 단계 맨 위에 남는다(GOV.UK 오류 요약 방식) */
+.errsum { margin: 16px 0; padding: 16px; border: 4px solid var(--bad); border-radius: var(--radius-sm); background: var(--card); }
+.errsum h3 { margin: 0 0 4px; font-size: 1.05rem; color: var(--text); }
+.errsum p { margin: 0; color: var(--text); }
+.errsum:focus { outline: 3px solid var(--focus); }
+@media print { .errsum { display: none; } }

@@ -355,6 +355,16 @@ function jumpTo(k) {
   if (inp) inp.focus({ preventScroll: true });
 }
 /* 단계 맨 아래: 저장하고 다음 단계로 (마지막 단계는 저장하고 전체 보기) */
+/* 저장 오류는 사라지는 알림과 함께 단계 맨 위에도 남긴다 */
+function showErr(msg) {
+  const old = document.getElementById("errsum"); if (old) old.remove();
+  const head = document.querySelector(".stage .levels");
+  if (!head) return;
+  const box = h("div", { id: "errsum", class: "errsum", role: "alert", tabindex: "-1" },
+    h("h3", { text: "⚠️ 저장하지 못했어요" }), h("p", { text: msg }));
+  head.before(box); box.focus({ preventScroll: true });
+  box.scrollIntoView({ block: "center" });
+}
 function stageEnd(st) {
   const i = STAGES.indexOf(st), next = STAGES[i + 1];
   return h("div", { class: "stage-end noprint" },
@@ -440,6 +450,7 @@ async function saveStage(quiet) {
     const before = stageStatus(S.data, st);
     clearTimeout(S.autoT);
     const out = await api({ action: "save", id: S.id, name: S.name, pin: S.pin, stage: S.cur, data: stageData(S.cur) });
+    const eb = document.getElementById("errsum"); if (eb) eb.remove();
     S.data[S.cur] = out.saved; S.dirty = false; S.autoAt = quiet === "auto"; store("bum_draft_" + S.id, null);
     pendDrop(S.cur);
     if (before < 2 && stageStatus(S.data, st) === 2) celebrate(st);
@@ -454,7 +465,7 @@ async function saveStage(quiet) {
       scheduleRetry();
       return true;
     }
-    toast(e.message, true); return false;
+    toast(e.message, true); showErr(e.message); return false;
   }
   finally { S.busy = false; renderBar(); renderNav(); }
 }
@@ -563,7 +574,7 @@ function exBox(f) {
     }));
 }
 function peopleBox() {
-  return h("div", { class: "people" }, h("b", { text: "예시에 나오는 두 친구" }),
+  return h("div", { class: "people" }, h("b", { text: "예시에 나오는 친구들" }),
     PEOPLE.map(function (p) { return h("span", { class: "pchip" }, p[0] + " " + p[1], h("small", { text: " · " + p[2] })); }),
     h("small", { class: "pnote", text: "이해를 돕기 위해 지어낸 친구들이고, 예시 속 자료 내용도 형식을 보여 주려고 만든 것이에요." }));
 }
