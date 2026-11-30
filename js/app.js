@@ -167,6 +167,76 @@ async function changePin() {
     toast("🔑 비밀번호를 바꿨어요. 다음부터는 새 비밀번호로 들어와요.");
   } catch (e) { toast(e.message, true); }
 }
+/* 필수 칸 진행률: 모든 단계의 필수 칸 가운데 쓴 칸의 비율 */
+function reqProgress() {
+  let all = 0, done = 0;
+  STAGES.forEach(function (st) { reqItems(st).forEach(function (x) { all++; if (filled(S.data[x[0]])) done++; }); });
+  return { all: all, done: done, pct: all ? Math.round(done / all * 100) : 0 };
+}
+/* 내 보고서 점검 창: 지금까지 쓴 내용을 단계별로 모아 보고, 빈 필수 칸으로 바로 간다 */
+const RV = { el: null };
+function closeReview() {
+  if (!RV.el) return;
+  RV.el.remove(); RV.el = null; document.body.classList.remove("modal-open");
+  document.removeEventListener("keydown", reviewKey, true);
+}
+function reviewKey(e) { if (e.key === "Escape" && RV.el) { e.preventDefault(); e.stopPropagation(); closeReview(); } }
+function openReview() {
+  closeReview();
+  const pg = reqProgress();
+  const go = async function (sid, key) {
+    closeReview();
+    if (sid !== S.cur) await goStage(sid);
+    if (S.cur === sid && key) setTimeout(function () { jumpTo(key); }, 50);
+  };
+  const stages = STAGES.map(function (st) {
+    const req = reqItems(st), got = req.filter(function (x) { return filled(S.data[x[0]]); }).length;
+    const n = stageStatus(S.data, st);
+    const fs = fieldsOf(st);
+    const optDone = fs.filter(function (f) { return !f.req && filled(S.data[f.key]); }).length;
+    const cardTitle = {};
+    st.blocks.forEach(function (b) { if (b.t === "card") b.fields.forEach(function (f) { cardTitle[f.key] = b.title.replace(/\s*\(.*$/, ""); }); });
+    const rows = fs.filter(function (f) { return f.req || filled(S.data[f.key]); }).map(function (f) {
+      const v = S.data[f.key], has = filled(v);
+      return h("li", { class: has ? "has" : "miss" },
+        h("button", { type: "button", class: "rv-key", onclick: function () { go(st.id, f.key); } },
+          h("span", { class: "rv-mark", "aria-hidden": "true", text: has ? "✓" : "!" }),
+          (cardTitle[f.key] ? cardTitle[f.key] + " · " : "") + f.label, f.req ? h("span", { class: "req must", text: "필수" }) : null),
+        h("p", { class: "rv-val", text: has ? String(v) : "아직 비어 있어요 · 눌러서 쓰러 가기" }));
+    });
+    return h("section", { class: "rv-st c-" + st.id },
+      h("div", { class: "rv-sh" },
+        h("span", { class: "big", "aria-hidden": "true", text: LOOK[st.id] }),
+        h("b", { text: st.badge + " " + st.nick }),
+        h("span", { class: "rv-st-s s" + n, text: STATUS[n][0] + " " + STATUS[n][1] }),
+        h("span", { class: "rv-bar", role: "img", "aria-label": "필수 " + got + "/" + req.length }, h("i", { style: "width:" + (req.length ? Math.round(got / req.length * 100) : 0) + "%" })),
+        h("span", { class: "rv-n", text: "필수 " + got + "/" + req.length + (optDone ? " · 선택 " + optDone + "칸" : "") }),
+        h("button", { type: "button", class: "btn ghost small", text: "이 단계로", onclick: function () { go(st.id); } })),
+      rows.length ? h("ul", { class: "rv-list" }, rows) : h("p", { class: "hint", text: "아직 쓴 칸이 없어요." }));
+  });
+  const missing = [];
+  STAGES.forEach(function (st) { reqItems(st).forEach(function (x) { if (!filled(S.data[x[0]])) missing.push([st, x]); }); });
+  RV.el = h("div", { class: "rv-back", onclick: function (e) { if (e.target === e.currentTarget) closeReview(); } },
+    h("div", { class: "rv", role: "dialog", "aria-modal": "true", "aria-labelledby": "rv-title" },
+      h("div", { class: "rv-head" },
+        h("h2", { id: "rv-title", text: "📋 내 보고서 점검" }),
+        h("div", { class: "rv-total" },
+          h("span", { class: "rv-pct", text: pg.pct + "%" }),
+          h("span", { class: "rv-bar big", role: "img", "aria-label": "필수 칸 " + pg.done + "/" + pg.all }, h("i", { style: "width:" + pg.pct + "%" })),
+          h("span", { class: "rv-n", text: "필수 칸 " + pg.done + " / " + pg.all + " · " + doneCount() + "/" + STAGES.length + "단계 완료" })),
+        h("button", { type: "button", class: "btn ghost small", text: "✕ 닫기", "aria-label": "점검 창 닫기 (Esc)", onclick: closeReview })),
+      h("div", { class: "rv-body" },
+        missing.length
+          ? h("div", { class: "rv-todo" }, h("b", { text: "✋ 아직 비어 있는 필수 칸 " + missing.length + "개" }),
+              h("div", null, missing.slice(0, 8).map(function (m) { return h("button", { type: "button", class: "linkbtn", text: m[0].badge + " · " + m[1][1], onclick: function () { go(m[0].id, m[1][0]); } }); }),
+                missing.length > 8 ? h("span", { class: "hint", text: " 외 " + (missing.length - 8) + "개" }) : null))
+          : h("div", { class: "rv-todo ok" }, h("b", { text: "🎉 필수 칸을 모두 썼어요! 아래에서 내용을 한 번 더 읽어 보고, 고칠 곳은 눌러서 고쳐요." })),
+        S.dirty ? h("p", { class: "hint", text: "✋ 지금 단계에 저장하지 않은 내용이 있어요. 단계를 옮기면 저절로 저장돼요." }) : null,
+        stages)));
+  document.body.append(RV.el); document.body.classList.add("modal-open");
+  document.addEventListener("keydown", reviewKey, true);
+  const c = RV.el.querySelector(".rv-head button"); if (c) c.focus();
+}
 function goHome() { leaveStudent(); window.scrollTo(0, 0); }
 function goLogin() {
   leaveStudent();
@@ -174,6 +244,7 @@ function goLogin() {
   if (id) { id.closest("form").scrollIntoView({ block: "center" }); id.focus({ preventScroll: true }); }
 }
 function leaveStudent() {
+  closeReview(); const be = document.querySelector(".be-back"); if (be) { be.remove(); document.body.classList.remove("modal-open"); }
   /* 공용 컴퓨터를 생각해 이 기기에 남은 임시 저장과 화면의 글을 지운다 */
   if (S.id) store("bum_draft_" + S.id, null);
   clearTimeout(S.autoT); clearTimeout(S.retryT);
@@ -284,14 +355,17 @@ function fieldEl(f) {
   const idv = "f_" + f.key;
   let inp;
   const val = S.data[f.key] == null ? "" : String(S.data[f.key]);
-  const set = function (v) { S.data[f.key] = v; markDirty(); };
+  const set = function (v) { S.data[f.key] = v; markDirty(); if (inp && inp.tagName === "TEXTAREA") autoGrow(inp); };
   if (f.kind === "select") inp = segEl(f.opts, val, set, f.label);
   else {
-    if (f.kind === "area") inp = h("textarea", { id: idv, rows: f.rows || 3, maxlength: "3000" });
-    else inp = h("input", { type: "text", id: idv, maxlength: "300" });
+    /* 한 줄 칸도 글이 길어지면 아래로 늘어나는 글상자로 쓴다(저장되는 값은 예전과 같은 글자) */
+    if (f.kind === "area") inp = h("textarea", { id: idv, rows: Math.max(3, f.rows || 3), maxlength: "3000", class: "grow" });
+    else inp = h("textarea", { id: idv, rows: 1, maxlength: "300", class: "grow one", enterkeyhint: "done" });
     inp.value = val;
-    const on = function () { set(inp.value); };
+    const on = function () { set(inp.value); autoGrow(inp); };
     inp.addEventListener("input", on); inp.addEventListener("change", on);
+    if (f.kind !== "area") inp.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) e.preventDefault(); });
+    requestAnimationFrame(function () { autoGrow(inp); });
   }
   let helper = null;
   if (f.chips) helper = h("div", { class: "pick" }, h("span", { class: "plabel", text: "막히면 골라 봐요" }), f.chips.map(function (c) {
@@ -317,8 +391,42 @@ function fieldEl(f) {
     f.hint ? h("p", { class: "hint", text: f.hint }) : null,
     exBox(f),
     h("div", { class: "ans" },
-      h("p", { class: "anslabel" }, f.kind === "select" ? "👆 하나 골라요" : "✏️ 내 답", f.ph ? h("span", { class: "tpl", text: f.ph }) : null),
+      h("p", { class: "anslabel" }, f.kind === "select" ? "👆 하나 골라요" : "✏️ 내 답", f.ph ? h("span", { class: "tpl", text: f.ph }) : null,
+        f.kind === "select" ? null : h("button", { type: "button", class: "bigbtn", text: "⤢ 크게 쓰기", "aria-label": f.label + " 칸을 크게 열어 쓰기", onclick: function () { bigEdit(f, inp); } })),
       inp, helper));
+}
+/* 글상자를 내용 길이에 맞춰 늘린다(화면 높이의 60%까지, 그 뒤로는 칸 안에서 스크롤) */
+function autoGrow(t) {
+  if (!t || t.tagName !== "TEXTAREA" || !t.isConnected) return;
+  t.style.height = "auto";
+  const max = Math.max(240, Math.round(window.innerHeight * 0.6));
+  t.style.height = Math.min(t.scrollHeight + 2, max) + "px";
+  t.style.overflowY = t.scrollHeight + 2 > max ? "auto" : "hidden";
+}
+window.addEventListener("resize", function () { document.querySelectorAll("textarea.grow").forEach(autoGrow); });
+/* 크게 쓰기: 칸 하나를 화면 가득 열어, 긴 글을 한눈에 보며 쓴다. 쓰는 대로 원래 칸에도 들어간다 */
+function bigEdit(f, inp) {
+  const back = h("div", { class: "be-back" });
+  const ta = h("textarea", { class: "be-ta", maxlength: inp.getAttribute("maxlength") || "3000", "aria-label": f.label });
+  ta.value = inp.value;
+  const cnt = h("span", { class: "be-cnt" });
+  const upd = function () { cnt.textContent = ta.value.length + "자"; };
+  ta.addEventListener("input", function () { inp.value = ta.value; S.data[f.key] = ta.value; markDirty(); upd(); });
+  upd();
+  const close = function () { back.remove(); document.removeEventListener("keydown", esc, true); document.body.classList.remove("modal-open"); autoGrow(inp); updReq(); inp.focus(); };
+  const esc = function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+  document.addEventListener("keydown", esc, true);
+  const ex = f.ex ? h("details", { class: "be-ex" }, h("summary", { text: "예시 보기" }),
+    PEOPLE.map(function (p, i) { return f.ex[i] ? h("p", null, h("b", { text: p[1] + ": " }), f.ex[i]) : null; })) : null;
+  put(back, h("div", { class: "be", role: "dialog", "aria-modal": "true", "aria-label": f.label + " 크게 쓰기" },
+    h("div", { class: "be-head" }, h("b", { text: f.label }), f.req ? h("span", { class: "req must", text: "필수" }) : null,
+      h("button", { type: "button", class: "btn small", text: "✓ 다 썼어요", onclick: close })),
+    f.hint ? h("p", { class: "hint", text: f.hint }) : null,
+    f.ph ? h("p", { class: "be-tpl" }, h("span", { class: "tpl", text: f.ph })) : null,
+    ta,
+    h("div", { class: "be-foot" }, cnt, ex)));
+  document.body.append(back); document.body.classList.add("modal-open");
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 /* 이 단계의 필수 칸과 도전 과제 */
 function reqItems(st) {
@@ -355,6 +463,16 @@ function jumpTo(k) {
   if (inp) inp.focus({ preventScroll: true });
 }
 /* 단계 맨 아래: 저장하고 다음 단계로 (마지막 단계는 저장하고 전체 보기) */
+/* 저장 오류는 사라지는 알림과 함께 단계 맨 위에도 남긴다 */
+function showErr(msg) {
+  const old = document.getElementById("errsum"); if (old) old.remove();
+  const head = document.querySelector(".stage .levels");
+  if (!head) return;
+  const box = h("div", { id: "errsum", class: "errsum", role: "alert", tabindex: "-1" },
+    h("h3", { text: "⚠️ 저장하지 못했어요" }), h("p", { text: msg }));
+  head.before(box); box.focus({ preventScroll: true });
+  box.scrollIntoView({ block: "center" });
+}
 function stageEnd(st) {
   const i = STAGES.indexOf(st), next = STAGES[i + 1];
   return h("div", { class: "stage-end noprint" },
@@ -440,6 +558,7 @@ async function saveStage(quiet) {
     const before = stageStatus(S.data, st);
     clearTimeout(S.autoT);
     const out = await api({ action: "save", id: S.id, name: S.name, pin: S.pin, stage: S.cur, data: stageData(S.cur) });
+    const eb = document.getElementById("errsum"); if (eb) eb.remove();
     S.data[S.cur] = out.saved; S.dirty = false; S.autoAt = quiet === "auto"; store("bum_draft_" + S.id, null);
     pendDrop(S.cur);
     if (before < 2 && stageStatus(S.data, st) === 2) celebrate(st);
@@ -454,7 +573,7 @@ async function saveStage(quiet) {
       scheduleRetry();
       return true;
     }
-    toast(e.message, true); return false;
+    toast(e.message, true); showErr(e.message); return false;
   }
   finally { S.busy = false; renderBar(); renderNav(); }
 }
@@ -496,11 +615,13 @@ function renderNav() {
   const pr = document.getElementById("prog");
   if (pr) {
     const dc = doneCount();
+    const pg = reqProgress();
     put(pr, h("b", { text: "🗺️ 나의 탐구 지도" }),
-      h("span", { class: "cnt", text: dc === STAGES.length ? "다섯 정거장 모두 통과! 🏁" : "5단계 중 " + dc + "단계 완료" }),
+      h("span", { class: "cnt", text: dc === STAGES.length ? "다섯 정거장 모두 통과! 🏁" : "5단계 중 " + dc + "단계 완료 · 필수 칸 " + pg.pct + "%" }),
       h("span", { class: "track", "aria-hidden": "true" }, STAGES.map(function (st) {
         const n = stageStatus(S.data, st); return h("i", { class: "c-" + st.id + (n === 2 ? " on" : n === 1 ? " half" : "") });
-      })));
+      })),
+      h("button", { type: "button", class: "btn ghost small", text: "📋 한눈에 점검", onclick: openReview }));
   }
 }
 function renderBar() {
@@ -557,13 +678,15 @@ function kindLegend() {
 }
 function exBox(f) {
   if (!f.ex) return null;
-  return h("details", { class: "exbox", open: true }, h("summary", null, "👀 예시", h("small", { text: " 참고만 해요 · 누르면 접혀요" })),
+  /* 휴대폰에서는 예시를 접어 두어 '내 답' 칸이 바로 보이게 하고, 태블릿·PC에서는 펼친다 */
+  const wide = window.matchMedia("(min-width: 641px)").matches;
+  return h("details", { class: "exbox", open: wide || null }, h("summary", null, h("span", { class: "exlabel", text: "예시" }), h("small", { text: wide ? "참고만 하고 내 말로 써요 · 누르면 접혀요" : "눌러서 예시 보기 · 참고만 해요" })),
     PEOPLE.map(function (p, i) {
       return f.ex[i] ? h("div", { class: "exrow" }, h("span", { class: "pchip", text: p[0] + " " + p[1] }), h("p", { text: f.ex[i] })) : null;
     }));
 }
 function peopleBox() {
-  return h("div", { class: "people" }, h("b", { text: "예시에 나오는 두 친구" }),
+  return h("div", { class: "people" }, h("b", { text: "예시에 나오는 친구들" }),
     PEOPLE.map(function (p) { return h("span", { class: "pchip" }, p[0] + " " + p[1], h("small", { text: " · " + p[2] })); }),
     h("small", { class: "pnote", text: "이해를 돕기 위해 지어낸 친구들이고, 예시 속 자료 내용도 형식을 보여 주려고 만든 것이에요." }));
 }
@@ -692,6 +815,7 @@ function renderStudent() {
       S.browse ? null : stageEnd(st)),
     h("div", { id: "bar", class: "bar noprint" }));
   renderNav(); renderBar(); updReq();
+  requestAnimationFrame(function () { document.querySelectorAll("textarea.grow").forEach(autoGrow); });
 }
 /* ---------- 인쇄: 머리말(제목·학생)·꼬리말(출력 일시·쪽수)은 @page 여백 칸에 넣는다 ---------- */
 let PRINT_WHO = "";
