@@ -678,7 +678,9 @@ function kindLegend() {
 }
 function exBox(f) {
   if (!f.ex) return null;
-  return h("details", { class: "exbox", open: true }, h("summary", null, h("span", { class: "exlabel", text: "예시" }), h("small", { text: "참고만 하고 내 말로 써요 · 누르면 접혀요" })),
+  /* 휴대폰에서는 예시를 접어 두어 '내 답' 칸이 바로 보이게 하고, 태블릿·PC에서는 펼친다 */
+  const wide = window.matchMedia("(min-width: 641px)").matches;
+  return h("details", { class: "exbox", open: wide || null }, h("summary", null, h("span", { class: "exlabel", text: "예시" }), h("small", { text: wide ? "참고만 하고 내 말로 써요 · 누르면 접혀요" : "눌러서 예시 보기 · 참고만 해요" })),
     PEOPLE.map(function (p, i) {
       return f.ex[i] ? h("div", { class: "exrow" }, h("span", { class: "pchip", text: p[0] + " " + p[1] }), h("p", { text: f.ex[i] })) : null;
     }));
@@ -778,7 +780,6 @@ function renderStudent() {
     h("div", { class: "top noprint" },
       h("h1", { text: "진로 빌드업 맵 탐구 보고서" }),
       S.browse ? h("span", { class: "who browse", text: "👀 둘러보기 중" }) : h("span", { class: "who", text: "🙂 " + S.id + " " + S.name }),
-      h("button", { class: "btn small", type: "button", text: "📋 내 보고서 점검", onclick: openReview }),
       h("button", { class: "btn ghost small", type: "button", text: "전체 보기·인쇄", onclick: async function () { if (S.dirty && !(await saveStage(true))) return; renderAll(); } }),
       S.browse ? h("button", { class: "btn ghost small", type: "button", text: "🏠 처음 화면으로", onclick: goHome }) : null,
       S.browse ? null : h("button", { class: "btn small" + (S.initial ? "" : " ghost"), type: "button", text: "🔑 비밀번호 바꾸기", onclick: changePin }),
