@@ -799,3 +799,18 @@ textarea.grow:not(.one) { min-height: 112px; }
 .rv-total { order: 3; flex-basis: 100%; }
 @media (min-width: 900px) { .rv-total { order: 1; flex-basis: auto; } .rv-head h2 { flex: none; } }
 @media (max-width: 560px) { .anslabel .tpl { flex-basis: 100%; order: 3; font-size: .84rem; } .anslabel .bigbtn { order: 2; } }
+/* 점검 창: 선생님 피드백(펼친 채로) */
+.rv-fb { background: var(--card); border: 1px solid var(--line-strong); border-left: 4px solid var(--acc); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 12px; }
+.rv-fb h3 { margin: 0 0 8px; font-size: 1.02rem; color: var(--text); }
+.rv-fb.empty { border-left-color: var(--line-strong); }
+.rv-fb.empty p { margin: 0; color: var(--muted); font-size: .92rem; }
+.rv-fbi { padding: 10px 0; border-top: 1px dashed var(--line); }
+.rv-fbi:first-of-type { border-top: 0; padding-top: 2px; }
+.rv-fbh { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
+.rv-fbh b { color: var(--text); font-size: .95rem; }
+.rv-fbs { font-size: .8rem; font-weight: 700; color: var(--muted); }
+.rv-fbs.ok { color: var(--ok); }
+.rv-fbh .btn { margin-left: auto; }
+.rv-fbt { margin: 8px 0 0; padding: 10px 14px; background: var(--acc-soft); border-radius: var(--radius-sm); white-space: pre-wrap; line-height: 1.7; font-size: .96rem; color: var(--text); }
+.rv-fbt.none { background: var(--soft); color: var(--muted); font-size: .9rem; }
+.prog .btn.has-fb { white-space: normal; }
