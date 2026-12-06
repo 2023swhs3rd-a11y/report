@@ -167,6 +167,13 @@ async function changePin() {
     toast("🔑 비밀번호를 바꿨어요. 다음부터는 새 비밀번호로 들어와요.");
   } catch (e) { toast(e.message, true); }
 }
+/* 선생님이 확인했거나 한마디를 남긴 단계 */
+function feedbackItems() {
+  return STAGES.filter(function (st) { return st.check; }).map(function (st) {
+    const fb = filled(S.data["t_f" + st.check]) ? String(S.data["t_f" + st.check]).trim() : "";
+    return { st: st, done: filled(S.data["t_c" + st.check]), fb: fb };
+  }).filter(function (x) { return x.done || x.fb; });
+}
 /* 필수 칸 진행률: 모든 단계의 필수 칸 가운데 쓴 칸의 비율 */
 function reqProgress() {
   let all = 0, done = 0;
@@ -214,6 +221,21 @@ function openReview() {
         h("button", { type: "button", class: "btn ghost small", text: "이 단계로", onclick: function () { go(st.id); } })),
       rows.length ? h("ul", { class: "rv-list" }, rows) : h("p", { class: "hint", text: "아직 쓴 칸이 없어요." }));
   });
+  /* 선생님 피드백: 확인했거나 한마디를 남긴 단계를 모두 펼쳐서 맨 위에 보여 준다 */
+  const fbs = feedbackItems();
+  const fbBox = fbs.length
+    ? h("section", { class: "rv-fb", "aria-label": "선생님 피드백" },
+        h("h3", { text: "💬 선생님 피드백 " + fbs.length + "개" }),
+        fbs.map(function (x) {
+          return h("div", { class: "rv-fbi c-" + x.st.id },
+            h("div", { class: "rv-fbh" },
+              h("span", { "aria-hidden": "true", text: LOOK[x.st.id] }),
+              h("b", { text: x.st.badge + " " + x.st.nick + " · 선생님 확인 " + "①②③"[x.st.check - 1] }),
+              h("span", { class: "rv-fbs" + (x.done ? " ok" : ""), text: x.done ? "확인 완료 👍" : "확인 전" }),
+              h("button", { type: "button", class: "btn ghost small", text: "이 단계로", onclick: function () { go(x.st.id); } })),
+            x.fb ? h("p", { class: "rv-fbt", text: x.fb }) : h("p", { class: "rv-fbt none", text: "선생님이 확인했어요. 남긴 말은 없어요." }));
+        }))
+    : h("section", { class: "rv-fb empty" }, h("p", { text: "💬 아직 선생님 피드백이 없어요. 1·3·5단계를 저장하면 선생님이 확인하고 한마디를 남겨요." }));
   const missing = [];
   STAGES.forEach(function (st) { reqItems(st).forEach(function (x) { if (!filled(S.data[x[0]])) missing.push([st, x]); }); });
   RV.el = h("div", { class: "rv-back", onclick: function (e) { if (e.target === e.currentTarget) closeReview(); } },
@@ -226,6 +248,7 @@ function openReview() {
           h("span", { class: "rv-n", text: "필수 칸 " + pg.done + " / " + pg.all + " · " + doneCount() + "/" + STAGES.length + "단계 완료" })),
         h("button", { type: "button", class: "btn ghost small", text: "✕ 닫기", "aria-label": "점검 창 닫기 (Esc)", onclick: closeReview })),
       h("div", { class: "rv-body" },
+        fbBox,
         missing.length
           ? h("div", { class: "rv-todo" }, h("b", { text: "✋ 아직 비어 있는 필수 칸 " + missing.length + "개" }),
               h("div", null, missing.slice(0, 8).map(function (m) { return h("button", { type: "button", class: "linkbtn", text: m[0].badge + " · " + m[1][1], onclick: function () { go(m[0].id, m[1][0]); } }); }),
@@ -621,7 +644,10 @@ function renderNav() {
       h("span", { class: "track", "aria-hidden": "true" }, STAGES.map(function (st) {
         const n = stageStatus(S.data, st); return h("i", { class: "c-" + st.id + (n === 2 ? " on" : n === 1 ? " half" : "") });
       })),
-      h("button", { type: "button", class: "btn ghost small", text: "📋 한눈에 점검", onclick: openReview }));
+      (function () {
+        const n = feedbackItems().filter(function (x) { return x.fb; }).length;
+        return h("button", { type: "button", class: "btn small" + (n ? " has-fb" : " ghost"), text: "📋 한눈에 점검" + (n ? " · 💬 선생님 피드백 " + n : ""), onclick: openReview });
+      })());
   }
 }
 function renderBar() {
