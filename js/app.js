@@ -96,6 +96,7 @@ function demoApi(req) {
     else if (r.pin !== req.pin) fail("비밀번호가 다릅니다. 잊었으면 선생님께 초기화를 요청하세요.");
     else if (req.action === "login" && r.name !== req.name) fail("이 학번은 다른 이름으로 등록되어 있습니다. 학번을 확인하세요.");
     if (req.action === "save") {
+      if (CLOSED) fail("제출이 마감되어 저장할 수 없습니다.");
       for (const k in req.data) if (!/^(t_|s[1-5]$)/.test(k)) r[k] = String(req.data[k]);
       r[req.stage] = now; r.updated = now;
       out = { ok: true, saved: now };
@@ -269,9 +270,9 @@ function goLogin() {
 function leaveStudent() {
   closeReview(); const be = document.querySelector(".be-back"); if (be) { be.remove(); document.body.classList.remove("modal-open"); }
   /* 공용 컴퓨터를 생각해 이 기기에 남은 임시 저장과 화면의 글을 지운다 */
-  if (S.id) store("bum_draft_" + S.id, null);
+  if (S.id && !CLOSED) store("bum_draft_" + S.id, null);
   clearTimeout(S.autoT); clearTimeout(S.retryT);
-  if (S.id && pendGet()) toast("📶 아직 못 보낸 내용은 이 기기에 보관했다가, 다음에 로그인하면 보내요.");
+  if (S.id && !CLOSED && pendGet()) toast("📶 아직 못 보낸 내용은 이 기기에 보관했다가, 다음에 로그인하면 보내요.");
   S.browse = false; S.id = S.name = S.pin = ""; S.data = {}; S.dirty = false;
   renderLogin();
 }
@@ -279,14 +280,41 @@ function leaveStudent() {
 function demoBanner() {
   return DEMO ? h("div", { class: "demo" }, h("b", { text: "미리보기 모드 " }), "입력한 내용은 이 기기에만 저장되고 선생님께 전달되지 않습니다.") : null;
 }
+/* ---------- 제출 마감: 저장된 보고서를 보기만 한다 ---------- */
+function closedBanner() {
+  return CLOSED ? h("div", { class: "warnbox noprint", role: "status" }, h("b", { text: "🔒 제출이 마감되었어요. " }), "이제 쓰거나 고칠 수 없고, 로그인하면 저장된 내 보고서와 선생님 피드백을 볼 수 있어요.") : null;
+}
+function renderClosed() {
+  const who = S.id + " " + S.name;
+  const fbs = feedbackItems();
+  PRINT_WHO = who;
+  document.body.classList.remove("has-bar");
+  $app.className = "wrap";
+  put($app,
+    h("div", { class: "top noprint" },
+      h("h1", { text: "진로 빌드업 맵 탐구 보고서" }),
+      h("span", { class: "who", text: "🙂 " + who }),
+      h("button", { class: "btn small", type: "button", text: "🖨️ 인쇄", onclick: function () { setPrintMeta(who); window.print(); } }),
+      h("button", { class: "btn ghost small", type: "button", text: "🔑 비밀번호 바꾸기", onclick: changePin }),
+      h("button", { class: "btn ghost small", type: "button", text: "나가기", onclick: function () { PRINT_WHO = ""; leaveStudent(); } })),
+    demoBanner(),
+    h("div", { class: "warnbox noprint", role: "status" }, h("b", { text: "🔒 제출이 마감되었어요. " }), "저장된 보고서를 볼 수만 있고 고칠 수는 없어요. 문의할 것이 있으면 선생님께 말해 주세요."),
+    fbs.map(function (x) {
+      return h("div", { class: "tfb noprint" },
+        h("b", { text: "💬 " + x.st.badge + " " + x.st.nick + " · 선생님 확인 " + "①②③"[x.st.check - 1] + (x.done ? " · 확인 완료 👍" : "") }),
+        x.fb ? h("p", { style: "margin:4px 0 0; white-space:pre-wrap", text: x.fb }) : null);
+    }),
+    h("div", { class: "panel" }, sheet(Object.assign({}, S.data, { id: S.id, name: S.name }), false)));
+}
 function renderLogin() {
   document.body.classList.remove("has-bar");
   window.scrollTo(0, 0);
   $app.className = "wrap";
   const id = h("input", { type: "text", id: "lid", inputmode: "numeric", autocomplete: "off", maxlength: "5", placeholder: "예: 10312" });
   const name = h("input", { type: "text", id: "lname", autocomplete: "off", maxlength: "10" });
+  const goText = CLOSED ? "내 보고서 보기 📖" : "출발하기 🚀";
   const pin = h("input", { type: "password", id: "lpin", autocomplete: "off", maxlength: "12" });
-  const go = h("button", { class: "btn", type: "submit", style: "width:100%", text: "출발하기 🚀" });
+  const go = h("button", { class: "btn", type: "submit", style: "width:100%", text: goText });
   const form = h("form", { class: "panel start", onsubmit: async function (ev) {
     ev.preventDefault();
     const v = { id: id.value.trim(), name: name.value.trim(), pin: pin.value };
@@ -297,6 +325,7 @@ function renderLogin() {
     try {
       const out = await api({ action: "login", id: v.id, name: v.name, pin: v.pin });
       S.id = v.id; S.name = v.name; S.pin = v.pin; S.data = out.data || {}; S.initial = !!out.initial;
+      if (CLOSED) { S.browse = false; S.dirty = false; renderClosed(); window.scrollTo(0, 0); return; }   // 마감 뒤에는 서버에 저장된 내용만 보여 준다
       let draft = store("bum_draft_" + S.id);
       if (draft && !(draft.at > Date.now() - 3 * 86400000)) { store("bum_draft_" + S.id, null); draft = null; }   // 3일 지난 임시 저장은 버린다
       S.browse = false;
@@ -309,9 +338,9 @@ function renderLogin() {
       if (pend) flushPending();
       else if (draft && draft.data) toast("저장하지 않은 내용을 불러왔습니다. 1분 뒤 자동으로 저장되고, 💾를 눌러 바로 저장해도 돼요.");
       if (draft && draft.data) scheduleAuto();
-    } catch (e) { toast(e.message, true); go.disabled = false; go.textContent = "출발하기 🚀"; }
+    } catch (e) { toast(e.message, true); go.disabled = false; go.textContent = goText; }
   } },
-    h("h2", { text: "👋 시작해 볼까요?" }),
+    h("h2", { text: CLOSED ? "📖 내 보고서 보기" : "👋 시작해 볼까요?" }),
     h("label", { class: "fl", for: "lid", text: "학번" }), id,
     h("label", { class: "fl", for: "lname", text: "이름" }), name,
     h("label", { class: "fl", for: "lpin", text: "비밀번호" }),
@@ -328,7 +357,7 @@ function renderLogin() {
         h("ul", { class: "chips" }, h("li", { text: "🏫 수업 3번 + 🏠 과제 2번" }), h("li", { text: "💾 단계마다 저장" }), h("li", { text: "🙆 정답 없음" })),
         h("button", { class: "btn ghost browse-btn", type: "button", text: "👀 로그인 없이 둘러보기", onclick: startBrowse })),
       h("img", { class: "art", src: "img/map.svg?v=2", width: "620", height: "380", alt: "탐구 지도: 출발해서 다섯 정거장을 지나 도착 깃발까지 가는 그림" })),
-    demoBanner(),
+    demoBanner(), closedBanner(),
     h("div", { class: "login" },
       h("section", { class: "panel" },
         h("h2", { text: "🧭 이렇게 진행해요" }),
@@ -549,6 +578,7 @@ function pendDrop(sid) { const p = store(pendKey()); if (!p) return; delete p[si
 function scheduleRetry() { clearTimeout(S.retryT); S.retryT = setTimeout(flushPending, 30000); }
 async function flushPending() {
   clearTimeout(S.retryT);
+  if (CLOSED) return;
   const p = pendGet();
   if (!p || S.browse) return;
   if (S.busy) return scheduleRetry();
@@ -571,6 +601,7 @@ function stageData(sid) {
   return o;
 }
 async function saveStage(quiet) {
+  if (CLOSED && !S.browse) { if (!quiet) toast("🔒 제출이 마감되어 저장할 수 없어요.", true); return false; }
   if (S.browse) { if (!quiet) toast("👀 둘러보기 중에는 저장되지 않아요. 로그인하고 써 주세요."); return true; }
   if (S.busy) return false;
   S.busy = true;
@@ -799,6 +830,7 @@ function blockEl(b) {
   return null;
 }
 function renderStudent() {
+  if (CLOSED && !S.browse) return renderClosed();
   document.body.classList.add("has-bar");
   const st = STAGES.find(function (s) { return s.id === S.cur; });
   $app.className = "wrap";
@@ -900,7 +932,7 @@ function renderAll() {
   const rec = Object.assign({}, S.data, { id: S.id || "둘러보기", name: S.name || "" });
   renderPrint([rec], S.browse ? "둘러보기" : S.id + " " + S.name, renderStudent, false);
 }
-window.addEventListener("beforeunload", function (e) { if ((S.dirty || pendGet()) && !S.browse) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", function (e) { if (!CLOSED && (S.dirty || pendGet()) && !S.browse) { e.preventDefault(); e.returnValue = ""; } });
 
 /* ============================================================
    교사 화면

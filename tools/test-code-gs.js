@@ -41,6 +41,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'apps-script/Code.gs'), 'utf8').replace(/^const /gm, 'var '), ctx);
+ctx.CLOSED = false;   // 아래 시험은 제출을 받는 상태에서 하고, 마감은 맨 끝에서 따로 본다
 const post = o => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(o) } }).s);
 let pass = 0, failn = 0;
 const t = (name, cond, extra) => { if (cond) pass++; else { failn++; console.log('실패:', name, extra ?? ''); } };
@@ -124,5 +125,15 @@ t('4자리 생년월일', post({ action: 'login', id: '10321', name: '한구름'
 t('생년월일 없는 명단 학생은 스스로 정함', post({ action: 'login', id: '10313', name: '이나무', pin: '1234' }).ok);
 t('birthOf_', ctx.birthOf_(310) === '0310' && ctx.birthOf_('20080310') === '0310' && ctx.birthOf_('080310') === '0310' && ctx.birthOf_('1340') === '' && ctx.birthOf_('') === '');
 t('잘못된 요청', !JSON.parse(ctx.doPost({ postData: { contents: '{' } }).s).ok && !post({ action: 'zzz' }).ok);
+// 제출 마감: 저장·새 등록은 막고, 보기와 교사 기능은 그대로
+const w = { id: '10313', name: '이나무', pin: '1234' };
+post({ action: 'save', ...w, stage: 's1', data: { question: '마감 전' } });
+ctx.CLOSED = true;
+t('마감: 저장 거부', /마감/.test(post({ action: 'save', ...w, stage: 's1', data: { question: '마감 뒤' } }).error));
+r = post({ action: 'login', ...w });
+t('마감: 저장된 내용 보기', r.ok && r.data.question === '마감 전');
+ss.sheets['명단'].getRange(5, 1, 1, 2).setValues([['10330', '새학생']]);
+t('마감: 새 등록 거부', /마감/.test(post({ action: 'login', id: '10330', name: '새학생', pin: '1234' }).error) && !D().d.some(x => x && x[0] === '10330'));
+t('마감: 교사 저장은 됨', post({ action: 'teacher_save', tpw: TP, id: '10313', data: { t_f1: '수고했어요' } }).ok && post({ action: 'login', ...w }).data.t_f1 === '수고했어요');
 console.log('통과 ' + pass + ' · 실패 ' + failn);
 process.exit(failn ? 1 : 0);

@@ -15,6 +15,7 @@
  */
 
 const SHEET_DATA = '보고서';     // 학생 한 명이 한 줄
+const CLOSED = true;             // 제출 마감: true면 학생은 저장할 수 없고 보기만 한다(교사 화면은 그대로). 다시 열려면 false로 바꾸고 새 버전으로 배포
 const SHEET_ROSTER = '명단';     // A 학번, B 이름, C 생년월일(월일 4자리, 선택). 적어 두면 명단에 있는 학생만 들어오고, C열이 있으면 처음 비밀번호가 생년월일이 된다
 const MAX_LEN = 3000;            // 한 칸에 저장하는 최대 글자 수
 const MAX_FAILS = 10;            // 학생 비밀번호를 이만큼 연속으로 틀리면 잠깐 잠긴다
@@ -194,6 +195,7 @@ function login_(req) {
   const d = getData_();
   let row = findRow_(d, who.id);
   if (!row) {
+    if (CLOSED) fail_('제출이 마감되었고, 이 학번으로 저장된 보고서가 없습니다. 선생님께 문의하세요.');
     const birth = checkRoster_(who.id, who.name);
     checkBirth_(birth, who);
     if (d.sh.getLastRow() - HEADER_ROWS >= MAX_STUDENTS) fail_('등록할 수 있는 학생 수를 넘었습니다. 선생님께 알려 주세요.');
@@ -235,6 +237,7 @@ function changePin_(req) {
 }
 
 function save_(req) {
+  if (CLOSED) fail_('제출이 마감되어 저장할 수 없습니다. 저장된 보고서는 새로고침한 뒤 로그인하면 볼 수 있습니다.');
   const who = checkWho_(req);
   if (!/^s[1-5]$/.test(String(req.stage))) fail_('단계 정보가 올바르지 않습니다.');
   const d = getData_();
