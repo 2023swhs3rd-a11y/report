@@ -282,7 +282,8 @@ function demoBanner() {
 }
 /* ---------- 제출 마감: 저장된 보고서를 보기만 한다 ---------- */
 function closedBanner() {
-  return CLOSED ? h("div", { class: "warnbox noprint", role: "status" }, h("b", { text: "🔒 제출이 마감되었어요. " }), "이제 쓰거나 고칠 수 없고, 로그인하면 저장된 내 보고서와 선생님 피드백을 볼 수 있어요.") : null;
+  if (!CLOSED) return h("div", { class: "warnbox noprint", role: "status" }, h("b", { text: "📅 제출 마감: " + CLOSE_LABEL + ". " }), "그 뒤에는 쓰거나 고칠 수 없고, 저장된 보고서만 볼 수 있어요.");
+  return h("div", { class: "warnbox noprint", role: "status" }, h("b", { text: "🔒 제출이 마감되었어요. " }), "이제 쓰거나 고칠 수 없고, 로그인하면 저장된 내 보고서와 선생님 피드백을 볼 수 있어요.");
 }
 function renderClosed() {
   const who = S.id + " " + S.name;
@@ -601,7 +602,7 @@ function stageData(sid) {
   return o;
 }
 async function saveStage(quiet) {
-  if (CLOSED && !S.browse) { if (!quiet) toast("🔒 제출이 마감되어 저장할 수 없어요.", true); return false; }
+  if ((CLOSED || Date.now() >= Date.parse(CLOSE_AT)) && !S.browse) { if (!quiet) toast("🔒 제출이 마감되어 저장할 수 없어요. 새로고침하면 저장된 보고서를 볼 수 있어요.", true); return false; }
   if (S.browse) { if (!quiet) toast("👀 둘러보기 중에는 저장되지 않아요. 로그인하고 써 주세요."); return true; }
   if (S.busy) return false;
   S.busy = true;
