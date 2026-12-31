@@ -136,6 +136,6 @@ t('마감: 저장된 내용 보기', r.ok && r.data.question === '마감 전');
 ss.sheets['명단'].getRange(5, 1, 1, 2).setValues([['10330', '새학생']]);
 t('마감: 새 등록 거부', /마감/.test(post({ action: 'login', id: '10330', name: '새학생', pin: '1234' }).error) && !D().d.some(x => x && x[0] === '10330'));
 t('마감: 교사 저장은 됨', post({ action: 'teacher_save', tpw: TP, id: '10313', data: { t_f1: '수고했어요' } }).ok && post({ action: 'login', ...w }).data.t_f1 === '수고했어요');
-t('마감 시각 계산', !isNaN(closeAt) && closedAtLoad === (Date.now() >= closeAt) && new Date(closeAt).toISOString() === '2026-12-30T21:00:00.000Z');
+t('마감 시각 계산', !isNaN(closeAt) && closedAtLoad === (Date.now() >= closeAt) && new Date(closeAt).toISOString() === '2026-12-31T08:00:00.000Z');
 console.log('통과 ' + pass + ' · 실패 ' + failn);
 process.exit(failn ? 1 : 0);

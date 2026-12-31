@@ -15,7 +15,7 @@
  */
 
 const SHEET_DATA = '보고서';     // 학생 한 명이 한 줄
-const CLOSE_AT = '2026-12-31T06:00:00+09:00';   // 제출 마감 시각(한국 시각). js/config.js 의 CLOSE_AT 과 같게 두고, 바꾸면 새 버전으로 배포
+const CLOSE_AT = '2026-12-31T17:00:00+09:00';   // 제출 마감 시각(한국 시각). js/config.js 의 CLOSE_AT 과 같게 두고, 바꾸면 새 버전으로 배포
 const CLOSED = Date.now() >= new Date(CLOSE_AT).getTime();   // 요청마다 다시 계산된다. 마감 뒤에는 학생은 저장할 수 없고 보기만 한다(교사 화면은 그대로)
 const SHEET_ROSTER = '명단';     // A 학번, B 이름, C 생년월일(월일 4자리, 선택). 적어 두면 명단에 있는 학생만 들어오고, C열이 있으면 처음 비밀번호가 생년월일이 된다
 const MAX_LEN = 3000;            // 한 칸에 저장하는 최대 글자 수
